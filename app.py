@@ -2,6 +2,7 @@ import base64
 import io
 import json
 import os
+import re
 
 import litellm
 import streamlit as st
@@ -31,6 +32,12 @@ if not api_key:
 MODEL_NAME = "groq/meta-llama/llama-4-scout-17b-16e-instruct"
 
 # --- Helper Functions ---
+
+
+def clean_text(text):
+    if not isinstance(text, str):
+        return str(text)
+    return re.sub(r'[\x00-\x08\x0b\x0c\x0e-\x1f]', '', text)
 
 
 def set_font(run, font_name, font_size):
@@ -106,7 +113,7 @@ def generate_conclusion(topic):
 
 def add_custom_heading(doc, text):
     p = doc.add_paragraph()
-    r = p.add_run(text)
+    r = p.add_run(clean_text(text))
     r.bold = True
     set_font(r, "Times New Roman", 12)
     return p
@@ -240,7 +247,7 @@ if st.button("Generate Document", type="primary"):
 
         header = doc.sections[0].header
         header_p = header.paragraphs[0] if header.paragraphs else header.add_paragraph()
-        header_p.text = f"{lab_type} Lab:- {exp_no}\nAim:- {exp_title}"
+        header_p.text = clean_text(f"{lab_type} Lab:- {exp_no}\nAim:- {exp_title}")
         for i, run in enumerate(header_p.runs):
             run.bold = True
             set_font(run, "Times New Roman", 12)
@@ -258,18 +265,18 @@ if st.button("Generate Document", type="primary"):
         if qa_data.get("theory"):
             add_custom_heading(doc, "Theory")
             p = doc.add_paragraph()
-            r = p.add_run(qa_data["theory"])
+            r = p.add_run(clean_text(qa_data["theory"]))
             set_font(r, "Times New Roman", 12)
 
         if qa_data.get("qa"):
             add_custom_heading(doc, "Questions & Answers")
             for index, item in enumerate(qa_data.get("qa", []), 1):
                 p = doc.add_paragraph()
-                r = p.add_run(f"Q{index}: {item['q']}")
+                r = p.add_run(clean_text(f"Q{index}: {item['q']}"))
                 r.bold = True
                 set_font(r, "Times New Roman", 12)
                 p = doc.add_paragraph()
-                r = p.add_run(item["a"])
+                r = p.add_run(clean_text(item["a"]))
                 set_font(r, "Times New Roman", 12)
 
         if uploaded_files:
@@ -285,7 +292,7 @@ if st.button("Generate Document", type="primary"):
                     doc.add_picture(image_stream, width=Inches(6.0))
                     p = doc.add_paragraph()
                     p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-                    r = p.add_run(f"Figure: {caption}")
+                    r = p.add_run(clean_text(f"Figure: {caption}"))
                     r.italic = True
                     set_font(r, "Times New Roman", 10)
 
@@ -307,7 +314,7 @@ if st.button("Generate Document", type="primary"):
                     code_content = file.getvalue().decode("utf-8", errors="ignore")
                     add_custom_heading(doc, f"Implementation Code: {file.name}")
                     p = doc.add_paragraph()
-                    r = p.add_run(code_content)
+                    r = p.add_run(clean_text(code_content))
                     set_font(r, "Consolas", 10)
 
                     test_cases = generate_test_cases(code_content)
@@ -316,14 +323,14 @@ if st.button("Generate Document", type="primary"):
                             doc, f"Sample Test Cases / Output ({file.name})"
                         )
                         p = doc.add_paragraph()
-                        r = p.add_run(test_cases)
+                        r = p.add_run(clean_text(test_cases))
                         set_font(r, "Consolas", 10)
 
         st.write("Generating Conclusion...")
         conclusion = generate_conclusion(exp_title)
         add_custom_heading(doc, "Conclusion")
         p = doc.add_paragraph()
-        r = p.add_run(conclusion)
+        r = p.add_run(clean_text(conclusion))
         set_font(r, "Times New Roman", 12)
 
         status.update(
